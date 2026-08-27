@@ -1,0 +1,8 @@
+.pio
+.vscode
+.idea
+*.o
+*.bin
+*.elf
+*.hex
+*.d
