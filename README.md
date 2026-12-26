@@ -22,7 +22,7 @@ This library is engineered specifically for the **Lenhard Electronics (LHE) Faul
 - **Onboard Clock**: 8.000 MHz Crystal Oscillator (`clock_8mhz` default).
 - **Physical Layer**: ISO 11898-3 low-speed CAN with automatic single-wire fallback under bus faults (wire breaks, shorts to ground or VCC).
 - **Operating Voltage**: 5.0V DC (Logic & MCP2515) + 5.0V–27.0V (Mandatory TJA1055 `BAT` pin supply via 12V vehicle battery rail & Car Ground).
-- **Hardware Availability**: Hardware modules are manufactured by **Lenhard Electronics (Hans Lenhard)**. For inquiries, purchasing, and documentation, please visit [Lenhard Electronics](https://www.lenhard-electronics.dynv6.net/) or check the [GitHub repository](https://github.com/lenhard-electronics/ftcan).
+- **Hardware Availability**: Hardware modules are manufactured by **Lenhard Electronics (Hans Lenhard)**. For inquiries, purchasing, and documentation, please visit [Lenhard Electronics](https://www.lenhard-electronics.com/) or check the [GitHub repository](https://github.com/lenhard-electronics/ftcan).
 
 ---
 
