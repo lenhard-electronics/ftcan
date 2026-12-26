@@ -109,6 +109,15 @@ namespace lhe_ftcan
     };
 
     /**
+     * @brief Supported MCP2515 CAN controller operating modes.
+     */
+    enum class can_mode
+    {
+        normal,      ///< Normal operation: receives frames, sends ACK bits, and allows transmitting.
+        listen_only  ///< Listen-only (silent) mode: receives frames without sending ACK bits, error frames, or transmitting.
+    };
+
+    /**
      * @brief Result status of the bus error check and recovery process.
      */
     enum bus_recovery_status
@@ -132,9 +141,10 @@ namespace lhe_ftcan
      * @param mosi_pin SPI MOSI pin.
      * @param speed CAN bus speed setting.
      * @param clock Crystal oscillator clock frequency.
+     * @param mode CAN controller operating mode (normal or listen_only).
      * @return true if initialization and mode verification succeeded, false otherwise.
      */
-    bool begin(int mcp_cs_pin, int mcp_int_pin, int sck_pin, int miso_pin, int mosi_pin, can_speed speed = can_speed::speed_83k3, can_clock clock = can_clock::clock_8mhz);
+    bool begin(int mcp_cs_pin, int mcp_int_pin, int sck_pin, int miso_pin, int mosi_pin, can_speed speed = can_speed::speed_83k3, can_clock clock = can_clock::clock_8mhz, can_mode mode = can_mode::normal);
 #endif
 
     /**
@@ -145,9 +155,25 @@ namespace lhe_ftcan
      * @param mcp_int_pin Interrupt pin connected to MCP2515 INT output (-1 for polling mode).
      * @param speed CAN bus speed setting.
      * @param clock Crystal oscillator clock frequency.
+     * @param mode CAN controller operating mode (normal or listen_only).
      * @return true if initialization and mode verification succeeded, false otherwise.
      */
-    bool begin(int mcp_cs_pin, int mcp_int_pin = -1, can_speed speed = can_speed::speed_83k3, can_clock clock = can_clock::clock_8mhz);
+    bool begin(int mcp_cs_pin, int mcp_int_pin = -1, can_speed speed = can_speed::speed_83k3, can_clock clock = can_clock::clock_8mhz, can_mode mode = can_mode::normal);
+
+    /**
+     * @brief Switches the MCP2515 operating mode at runtime.
+     * 
+     * @param mode Target operating mode (normal or listen_only).
+     * @return true if mode transition verification succeeded, false if uninitialized, SPI mutex timed out, or transition failed.
+     */
+    bool set_mode(can_mode mode);
+
+    /**
+     * @brief Gets the currently active MCP2515 operating mode.
+     * 
+     * @return The active can_mode.
+     */
+    can_mode get_mode();
 
     /**
      * @brief Sets standard 11-bit ID filter and mask for RXB0.
@@ -169,7 +195,7 @@ namespace lhe_ftcan
      * @brief Sends a CAN message using the primary transmit buffer (TXB0).
      * 
      * @param msg Reference to the can_message structure to transmit.
-     * @return true if the message was queued successfully for transmission, false if the transmit buffer was busy or SPI mutex could not be acquired.
+     * @return true if the message was queued successfully for transmission, false if the controller is in listen_only mode, the transmit buffer was busy, or SPI mutex could not be acquired.
      */
     bool send_message(const can_message& msg);
 

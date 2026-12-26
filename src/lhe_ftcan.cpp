@@ -10,6 +10,7 @@ namespace lhe_ftcan
 
     static can_speed g_can_speed = can_speed::speed_83k3;
     static can_clock g_can_clock = can_clock::clock_8mhz;
+    static can_mode g_can_mode = can_mode::normal;
     static bool g_filter_enabled = false;
     static uint16_t g_filter_id = 0;
     static uint16_t g_filter_mask = 0;
@@ -29,8 +30,13 @@ namespace lhe_ftcan
     static const uint8_t REG_CNF2         = 0x29;
     static const uint8_t REG_CNF1         = 0x2A;
     static const uint8_t REG_CANINTE      = 0x2B;
+    static const uint8_t REG_CANSTAT      = 0x0E;
     static const uint8_t REG_CANCTRL      = 0x0F;
     static const uint8_t REG_RXB0CTRL     = 0x60;
+
+    static const uint8_t MODE_MASK        = 0xE0;
+    static const uint8_t MODE_NORMAL      = 0x00;
+    static const uint8_t MODE_LISTEN_ONLY = 0x60;
 
 #if defined(ARDUINO_ARCH_ESP32) || defined(ESP32)
     // --- ESP32 FreeRTOS Handles ---
@@ -63,9 +69,83 @@ namespace lhe_ftcan
 #endif
 
     /**
-     * @brief Resets and programs bit timing and register configurations on the MCP2515.
+     * @brief Maps a can_mode value to the MCP2515 CANCTRL REQOP[2:0] / CANSTAT OPMOD[2:0] bits.
+     */
+    static uint8_t mode_to_canctrl_bits(can_mode mode)
+    {
+        switch (mode)
+        {
+            case can_mode::listen_only:
+                return MODE_LISTEN_ONLY;
+            case can_mode::normal:
+            default:
+                return MODE_NORMAL;
+        }
+    }
+
+    /**
+     * @brief Requests an MCP2515 operating mode change and waits for CANSTAT confirmation.
      * 
-     * @return true if Normal Mode operation was successfully confirmed, false otherwise.
+     * @return true if CANSTAT reported the requested mode within the timeout window, false otherwise.
+     */
+    static bool switch_mcp2515_mode(can_mode mode)
+    {
+        const uint8_t target_mode = mode_to_canctrl_bits(mode);
+
+        SPI.beginTransaction(spi_settings);
+
+        // Clear any pending TXREQ in TXB0CTRL before entering Listen-Only Mode
+        if (mode == can_mode::listen_only)
+        {
+            digitalWrite(g_mcp_cs_pin, LOW);
+            SPI.transfer(CMD_BIT_MODIFY);
+            SPI.transfer(REG_TXB0CTRL);
+            SPI.transfer(0x08);
+            SPI.transfer(0x00);
+            digitalWrite(g_mcp_cs_pin, HIGH);
+        }
+
+        // Write REQOP[2:0] bits in CANCTRL
+        digitalWrite(g_mcp_cs_pin, LOW);
+        SPI.transfer(CMD_BIT_MODIFY);
+        SPI.transfer(REG_CANCTRL);
+        SPI.transfer(MODE_MASK);
+        SPI.transfer(target_mode);
+        digitalWrite(g_mcp_cs_pin, HIGH);
+
+        SPI.endTransaction();
+
+        // Poll CANSTAT (OPMOD[2:0]) until the hardware confirms the transition (up to 20 ms)
+        uint32_t start = millis();
+        while (true)
+        {
+            SPI.beginTransaction(spi_settings);
+            digitalWrite(g_mcp_cs_pin, LOW);
+            SPI.transfer(CMD_READ);
+            SPI.transfer(REG_CANSTAT);
+            uint8_t canstat = SPI.transfer(0x00);
+            digitalWrite(g_mcp_cs_pin, HIGH);
+            SPI.endTransaction();
+
+            if ((canstat & MODE_MASK) == target_mode)
+            {
+                return true;
+            }
+
+            if (millis() - start >= 20)
+            {
+                return false;
+            }
+
+            yield();
+        }
+    }
+
+    /**
+     * @brief Resets and programs bit timing and register configurations on the MCP2515,
+     *        then enters the configured operating mode (g_can_mode).
+     * 
+     * @return true if the configured operating mode transition was successfully confirmed, false otherwise.
      */
     static bool init_mcp2515()
     {
@@ -250,23 +330,10 @@ namespace lhe_ftcan
         SPI.transfer(0x01);
         digitalWrite(g_mcp_cs_pin, HIGH);
 
-        // Step 5: Leave Configuration Mode to Normal Mode.
-        digitalWrite(g_mcp_cs_pin, LOW);
-        SPI.transfer(CMD_WRITE);
-        SPI.transfer(REG_CANCTRL);
-        SPI.transfer(0x00);
-        digitalWrite(g_mcp_cs_pin, HIGH);
-
-        // Step 6: Verify the mode transition succeeded.
-        digitalWrite(g_mcp_cs_pin, LOW);
-        SPI.transfer(CMD_READ);
-        SPI.transfer(REG_CANCTRL);
-        uint8_t mode = SPI.transfer(0x00);
-        digitalWrite(g_mcp_cs_pin, HIGH);
-
         SPI.endTransaction();
 
-        return ((mode & 0xE0) == 0x00);
+        // Step 5: Leave Configuration Mode to the configured operating mode and verify via CANSTAT.
+        return switch_mcp2515_mode(g_can_mode);
     }
 
     /**
@@ -367,12 +434,13 @@ namespace lhe_ftcan
         }
     }
 
-    bool begin(int mcp_cs_pin, int mcp_int_pin, int sck_pin, int miso_pin, int mosi_pin, can_speed speed, can_clock clock)
+    bool begin(int mcp_cs_pin, int mcp_int_pin, int sck_pin, int miso_pin, int mosi_pin, can_speed speed, can_clock clock, can_mode mode)
     {
         g_mcp_cs_pin = mcp_cs_pin;
         g_mcp_int_pin = mcp_int_pin;
         g_can_speed = speed;
         g_can_clock = clock;
+        g_can_mode = mode;
 
         pinMode(g_mcp_cs_pin, OUTPUT);
         digitalWrite(g_mcp_cs_pin, HIGH);
@@ -421,16 +489,17 @@ namespace lhe_ftcan
     }
 #endif
 
-    bool begin(int mcp_cs_pin, int mcp_int_pin, can_speed speed, can_clock clock)
+    bool begin(int mcp_cs_pin, int mcp_int_pin, can_speed speed, can_clock clock, can_mode mode)
     {
 #if defined(ARDUINO_ARCH_ESP32) || defined(ESP32)
         // Use default hardware SPI on ESP32
-        return begin(mcp_cs_pin, mcp_int_pin, SCK, MISO, MOSI, speed, clock);
+        return begin(mcp_cs_pin, mcp_int_pin, SCK, MISO, MOSI, speed, clock, mode);
 #else
         g_mcp_cs_pin = mcp_cs_pin;
         g_mcp_int_pin = mcp_int_pin;
         g_can_speed = speed;
         g_can_clock = clock;
+        g_can_mode = mode;
 
         pinMode(g_mcp_cs_pin, OUTPUT);
         digitalWrite(g_mcp_cs_pin, HIGH);
@@ -444,6 +513,31 @@ namespace lhe_ftcan
 
         return init_mcp2515();
 #endif
+    }
+
+    bool set_mode(can_mode mode)
+    {
+        if (g_mcp_cs_pin == -1)
+        {
+            return false;
+        }
+
+        if (lock_spi(100))
+        {
+            bool success = switch_mcp2515_mode(mode);
+            if (success)
+            {
+                g_can_mode = mode;
+            }
+            unlock_spi();
+            return success;
+        }
+        return false;
+    }
+
+    can_mode get_mode()
+    {
+        return g_can_mode;
     }
 
     bool configure_standard_filter(uint16_t filter_id, uint16_t mask)
@@ -488,6 +582,12 @@ namespace lhe_ftcan
     {
         if (lock_spi(50))
         {
+            if (g_can_mode == can_mode::listen_only)
+            {
+                unlock_spi();
+                return false;
+            }
+
             SPI.beginTransaction(spi_settings);
 
             // Read TXB0CTRL to check if TXREQ is set (busy)

@@ -79,6 +79,9 @@ The **LHE_FTCAN** module exposes its SPI control, power, and CAN bus lines throu
 - **Full CAN Frame Support**:
   - Standard 11-bit IDs and Extended 29-bit IDs.
   - Payload lengths from 0 to 8 bytes.
+- **Operating Modes**:
+  - `can_mode::normal` (default): Active node—receives frames, sends ACK bits, and allows transmitting.
+  - `can_mode::listen_only`: Passive/silent bus sniffing—receives frames without sending ACK bits, error frames, or transmitting.
 - **Hardware ID Filtering & Masking**: Configurable hardware acceptance filtering on RXB0.
 - **Auto-Recovery & Diagnostics**: Register inspection (`CANINTF`, `EFLG`) with automated bus error detection and software re-initialization.
 
@@ -253,14 +256,33 @@ if (lhe_ftcan::send_message(msg))
 // Universal / Standard Arduino:
 bool lhe_ftcan::begin(int mcp_cs_pin, int mcp_int_pin = -1, 
                       can_speed speed = can_speed::speed_83k3, 
-                      can_clock clock = can_clock::clock_8mhz);
+                      can_clock clock = can_clock::clock_8mhz,
+                      can_mode mode = can_mode::normal);
 
 // ESP32 with custom SPI pins:
 bool lhe_ftcan::begin(int mcp_cs_pin, int mcp_int_pin, 
                       int sck_pin, int miso_pin, int mosi_pin, 
                       can_speed speed = can_speed::speed_83k3, 
-                      can_clock clock = can_clock::clock_8mhz);
+                      can_clock clock = can_clock::clock_8mhz,
+                      can_mode mode = can_mode::normal);
 ```
+
+### Operating Mode
+- `bool set_mode(can_mode mode)`: Switches the MCP2515 operating mode at runtime (`can_mode::normal` or `can_mode::listen_only`). Returns `false` if uninitialized, the SPI mutex times out, or mode verification via `CANSTAT` fails.
+- `can_mode get_mode()`: Returns the currently active `can_mode`.
+
+```cpp
+// Start directly in silent Listen-Only Mode (never enters Normal Mode)
+lhe_ftcan::begin(MCP_CS_PIN, MCP_INT_PIN,
+                 lhe_ftcan::can_speed::speed_83k3,
+                 lhe_ftcan::can_clock::clock_8mhz,
+                 lhe_ftcan::can_mode::listen_only);
+
+// Or switch at runtime
+lhe_ftcan::set_mode(lhe_ftcan::can_mode::listen_only);
+```
+
+> **Note:** In `can_mode::listen_only`, the MCP2515 does not transmit ACK bits or error frames, and `send_message()` returns `false`. The selected mode is preserved across filter changes and `check_bus_error_and_recover()`. Because a silent node will not acknowledge frames, at least one other active node must be present on the bus to ACK them.
 
 ### Transmit & Receive
 - `bool send_message(const can_message& msg)`: Queues a message for transmission on TXB0.
