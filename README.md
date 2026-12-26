@@ -5,7 +5,7 @@
 [![Framework](https://img.shields.io/badge/Framework-Arduino-blue.svg)](https://www.arduino.cc/)
 [![Hardware](https://img.shields.io/badge/Hardware-Lenhard%20Electronics%20LHE__FTCAN-blueviolet.svg)](#hardware-overview--specifications)
 
-**lhe-ftcan** is the official Arduino and ESP32 driver library for the [**Lenhard Electronics (LHE) Fault-Tolerant CAN Module "LHE_FTCAN"**](https://www.lenhard-electronics.dynv6.net/products/lhe-ftcan.html).
+**lhe-ftcan** is the official Arduino and ESP32 driver library for the [**Lenhard Electronics (LHE) Fault-Tolerant CAN Module "LHE_FTCAN"**](https://lenhard-electronics.com/products/lhe-ftcan.html).
 
 It provides a high-performance, fault-tolerant CAN (ISO 11898-3 / SAE J2411) communication stack for **Microchip MCP2515** CAN controllers paired with **NXP TJA1055T** transceivers over SPI.
 
@@ -308,7 +308,7 @@ The library comes with ready-to-run examples in the [examples/](examples/) folde
 
 ## Purchasing & Inquiries
 
-The **LHE_FTCAN** hardware module is designed and manufactured by **Lenhard Electronics (Hans Lenhard)**. To purchase hardware units, inquire about volume orders, or explore other projects, please visit our website at [lenhard-electronics.dynv6.net](https://lenhard-electronics.com/) or get in touch via [GitHub](https://github.com/lenhard-electronics/ftcan).
+The **LHE_FTCAN** hardware module is designed and manufactured by **Lenhard Electronics (Hans Lenhard)**. To purchase hardware units, inquire about volume orders, or explore other projects, please visit our website at [lenhard-electronics.com](https://lenhard-electronics.com/) or get in touch via [GitHub](https://github.com/lenhard-electronics/ftcan).
 
 ---
 
